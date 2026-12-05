@@ -60,3 +60,6 @@ supabase/.temp/
 
 # Design-review screenshots (tool/screenshots)
 /tool/screenshots/out/
+
+# Local notes with credentials; never commit
+/keys

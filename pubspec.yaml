@@ -98,7 +98,7 @@ flutter:
   # see https://flutter.dev/to/font-from-package
 
 # App icons: `dart run flutter_launcher_icons` regenerates them from
-# assets/icon/ (Source Serif 4 "S" on Shor navy).
+# assets/icon/ (the "Shor" wordmark on Shor navy).
 flutter_launcher_icons:
   android: "ic_launcher"
   ios: true

@@ -15,7 +15,7 @@ Checked against Apple's App Review Guidelines and Google Play policy on
 | Account deletion web page | Google | **Done**: `/delete-account` |
 | Privacy policy in the app and on the listing (Apple 5.1.1(i)) | Both | **Done**: `/privacy`, linked on welcome, sign-up and settings. **You:** fill placeholders and get legal review |
 | User-generated content safeguards (Apple 1.2, Google UGC policy): terms before posting, filter, report, block, published contact | Both | **Done**. **You:** check reports at least daily (see [Moderation](#moderation-runbook)) |
-| Support contact in the app and support URL (Apple 1.5) | Both | **Done**: chindhegaurav5@gmail.com, `/support` |
+| Support contact in the app and support URL (Apple 1.5) | Both | **Done**: letsmakeshor@gmail.com, `/support` |
 | No placeholder or "coming soon" content (Apple 2.1) | Apple | **Done**: phones open on a real welcome screen, not the marketing site |
 | Sign in with Apple (4.8) | Apple | **Not needed**: Shor uses its own email login; Instagram is connected, not used to log in |
 | In-app purchase (3.1) | Apple | **Not needed**: payments are for services delivered outside the app (3.1.3(e)) |
@@ -212,7 +212,7 @@ key.
 | Feature graphic | 1024×500, still to design |
 | Phone screenshots | At least 2 (1080×1920 recommended) |
 | Category | Business |
-| Contact email | chindhegaurav5@gmail.com |
+| Contact email | letsmakeshor@gmail.com |
 | Privacy policy | https://test-lilac-seven-86.vercel.app/privacy |
 
 **App content declarations.**

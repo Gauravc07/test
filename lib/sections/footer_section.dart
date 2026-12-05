@@ -50,7 +50,7 @@ class FooterSection extends StatelessWidget {
             Container(height: 1, color: AppColors.white(0.08)),
             const SizedBox(height: 24),
             Text(
-              '© ${DateTime.now().year} Shor. All rights reserved.',
+              '© ${DateTime.now().year} SHOR Digital, Pune. All rights reserved.',
               textAlign: TextAlign.center,
               style: AppText.sans(size: 14, color: AppColors.white(0.5)),
             ),

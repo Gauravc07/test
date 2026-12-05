@@ -15,7 +15,7 @@ class AppConfig {
   /// Monitored address published as Shor's support and privacy contact.
   static const supportEmail = String.fromEnvironment(
     'SHOR_SUPPORT_EMAIL',
-    defaultValue: 'chindhegaurav5@gmail.com',
+    defaultValue: 'letsmakeshor@gmail.com',
   );
 
   /// Bump when the Terms of Use or Privacy Policy change materially;

@@ -52,41 +52,35 @@ const _accountLinks = [
   _NavLink('Sign Up', auth: AuthMode.signUp),
 ];
 
-/// The "Shor" wordmark: serif name under a short accent bar.
+/// The "Shor" logo (assets/images/shor_logo.png). Its pale letters need a
+/// dark background, so on light pages it sits on a small navy badge.
 class Wordmark extends StatelessWidget {
   const Wordmark({super.key, this.dark = false, this.onTap});
 
-  /// Light colours for navy backgrounds.
+  /// Already on a navy background: show the logo without the badge.
   final bool dark;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final mark = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 24,
-          height: 3,
-          decoration: BoxDecoration(
-            color: dark ? AppColors.accentOnDark : AppColors.accent,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          'Shor',
-          style: AppText.serif(
-            size: 22,
-            weight: FontWeight.w700,
-            color: dark ? Colors.white : AppColors.textPrimary,
-            height: 1.1,
-            letterSpacing: -0.4,
-          ),
-        ),
-      ],
+    final logo = Image.asset(
+      'assets/images/shor_logo.png',
+      height: 24,
+      semanticLabel: 'Shor',
+      filterQuality: FilterQuality.medium,
     );
+    final Widget mark = dark
+        ? logo
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.navy,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: logo,
+            ),
+          );
     if (onTap == null) return mark;
     return Semantics(
       button: true,
