@@ -1300,7 +1300,14 @@ class StoreConnection {
   final DateTime? lastOrderAt;
 }
 
-enum ReportTarget { user, campaign, message, collaboration, review }
+enum ReportTarget {
+  user,
+  campaign,
+  message,
+  collaboration,
+  review,
+  directMessage,
+}
 
 enum ReportReason {
   spam('Spam'),
@@ -1338,6 +1345,8 @@ class AppNotification {
     this.body,
     this.collaborationId,
     this.conversationId,
+    this.dmThreadId,
+    this.actorId,
     this.readAt,
     this.createdAt,
   });
@@ -1349,6 +1358,8 @@ class AppNotification {
     body: r['body'] as String?,
     collaborationId: r['collaboration_id'] as String?,
     conversationId: r['conversation_id'] as String?,
+    dmThreadId: r['dm_thread_id'] as String?,
+    actorId: r['actor_id'] as String?,
     readAt: parseTimestamp(r['read_at']),
     createdAt: parseTimestamp(r['created_at']),
   );
@@ -1361,6 +1372,12 @@ class AppNotification {
   final String? body;
   final String? collaborationId;
   final String? conversationId;
+
+  /// A direct message thread (kind "dm").
+  final String? dmThreadId;
+
+  /// Who caused it, e.g. the sender of a message.
+  final String? actorId;
   final DateTime? readAt;
   final DateTime? createdAt;
 

@@ -8,12 +8,15 @@ import '../theme/app_text.dart';
 import '../utils/format.dart';
 import '../widgets/marketplace_widgets.dart';
 import 'chat_page.dart';
+import '../backend/services_service.dart';
+import 'services/dm_chat_page.dart';
 
 /// Conversations with brands (for creators) or creators (for brands).
 class MessagesTab extends StatefulWidget {
-  const MessagesTab({super.key, this.service});
+  const MessagesTab({super.key, this.service, this.services});
 
   final MarketplaceService? service;
+  final ServicesService? services;
 
   @override
   State<MessagesTab> createState() => _MessagesTabState();
@@ -33,7 +36,7 @@ class _MessagesTabState extends State<MessagesTab> {
     _notes = _service.notifications().listen((notes) {
       final seen = [
         for (final n in notes)
-          if (n.kind == 'message')
+          if (n.kind == 'message' || n.kind == 'dm')
             '${n.id}:${n.createdAt?.millisecondsSinceEpoch}:${n.unread}',
       ].join('|');
       if (_lastSeen != null && seen != _lastSeen && mounted) {
@@ -60,6 +63,12 @@ class _MessagesTabState extends State<MessagesTab> {
           title: 'Messages',
           subtitle:
               'Agree details, share feedback and keep everything about a campaign in one place.',
+        ),
+        DirectThreadsSection(
+          key: ValueKey('dm-$_version'),
+          services: widget.services,
+          marketplace: widget.service,
+          onChanged: () => setState(() => _version++),
         ),
         AsyncView<List<Conversation>>(
           key: ValueKey(_version),
@@ -151,6 +160,114 @@ class _MessagesTabState extends State<MessagesTab> {
           },
         ),
       ],
+    );
+  }
+}
+
+/// Direct conversations (with professionals, or anyone you messaged from
+/// a profile). Hidden when there are none.
+class DirectThreadsSection extends StatelessWidget {
+  const DirectThreadsSection({
+    super.key,
+    this.services,
+    this.marketplace,
+    this.onChanged,
+  });
+
+  final ServicesService? services;
+  final MarketplaceService? marketplace;
+  final VoidCallback? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = services ?? servicesService;
+    return AsyncView<List<DmThread>>(
+      refresh: marketplaceRevision,
+      load: s.threads,
+      builder: (context, threads, reload) {
+        if (threads.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionTitle('Direct messages'),
+            for (final t in threads) ...[
+              SectionCard(
+                key: ValueKey('dm-thread-${t.id}'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DmChatPage(
+                        threadId: t.id,
+                        otherId: t.otherId,
+                        otherName: t.otherName,
+                        services: services,
+                        marketplace: marketplace,
+                      ),
+                    ),
+                  );
+                  onChanged?.call();
+                },
+                child: Row(
+                  children: [
+                    Avatar(name: t.otherName, size: 42),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.otherName,
+                            style: AppText.sans(
+                              size: 15,
+                              weight: t.unread > 0
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            t.lastMessage ?? 'No messages yet',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.sans(
+                              size: 13,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          t.lastMessageAt == null
+                              ? 'New'
+                              : timeAgo(t.lastMessageAt),
+                          style: AppText.sans(
+                            size: 12,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        if (t.unread > 0) ...[
+                          const SizedBox(height: 4),
+                          StatusChip('${t.unread} new', tone: Tone.info),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 12),
+            const SectionTitle('Campaign chats'),
+          ],
+        );
+      },
     );
   }
 }

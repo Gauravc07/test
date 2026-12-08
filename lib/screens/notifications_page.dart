@@ -6,6 +6,7 @@ import '../theme/app_text.dart';
 import '../utils/format.dart';
 import '../widgets/marketplace_widgets.dart';
 import 'chat_page.dart';
+import 'services/dm_chat_page.dart';
 import 'collaboration_page.dart';
 
 /// Round bell with the number of unread notifications. Opens the inbox.
@@ -77,6 +78,17 @@ Future<void> openNotification(
         builder: (_) => CollaborationPage(
           collaborationId: n.collaborationId!,
           service: service,
+        ),
+      ),
+    );
+  } else if (n.dmThreadId != null && n.actorId != null) {
+    await nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => DmChatPage(
+          threadId: n.dmThreadId!,
+          otherId: n.actorId!,
+          otherName: n.title.replaceFirst('New message from ', ''),
+          marketplace: service,
         ),
       ),
     );
@@ -190,7 +202,7 @@ IconData notificationIcon(String kind) => switch (kind) {
   'invoice_approved' ||
   'invoice_rejected' ||
   'invoice_paid' => Icons.receipt_long_outlined,
-  'message' => Icons.chat_bubble_outline,
+  'message' || 'dm' => Icons.chat_bubble_outline,
   'review_received' => Icons.star_outline,
   'sale' => Icons.shopping_bag_outlined,
   'welcome' => Icons.waving_hand_outlined,

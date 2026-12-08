@@ -20,6 +20,8 @@ import 'creator/discover_campaigns_tab.dart';
 import 'creator/my_work_tab.dart';
 import 'instagram_dashboard_page.dart';
 import 'messages_tab.dart';
+import 'services/find_services_tab.dart';
+import 'services/professional_profile_tab.dart';
 import 'home_tab.dart';
 import 'notifications_page.dart';
 import 'terms_page.dart';
@@ -35,6 +37,8 @@ enum HomeTab {
   brandCampaigns,
   creators,
   payments,
+  // Everyone: find managers, editors, photographers...
+  services,
   // Both
   messages,
   profile,
@@ -170,6 +174,25 @@ const _creatorTabs = [
     Icons.insights_outlined,
     Icons.insights,
   ),
+  _servicesTab,
+  _TabSpec(
+    HomeTab.messages,
+    'Messages',
+    Icons.chat_bubble_outline,
+    Icons.chat_bubble,
+  ),
+  _TabSpec(HomeTab.profile, 'Profile', Icons.person_outline, Icons.person),
+];
+
+const _servicesTab = _TabSpec(
+  HomeTab.services,
+  'Services',
+  Icons.handshake_outlined,
+  Icons.handshake,
+);
+
+const _professionalTabs = [
+  _servicesTab,
   _TabSpec(
     HomeTab.messages,
     'Messages',
@@ -194,6 +217,7 @@ const _brandTabs = [
     Icons.insights_outlined,
     Icons.insights,
   ),
+  _servicesTab,
   _TabSpec(
     HomeTab.messages,
     'Messages',
@@ -248,7 +272,7 @@ class _RoleShellState extends State<_RoleShell> {
     super.initState();
     _notes = (widget.marketplace ?? marketplaceService).notifications().listen(
       (notes) => _unreadChats.value = notes
-          .where((n) => n.kind == 'message' && n.unread)
+          .where((n) => (n.kind == 'message' || n.kind == 'dm') && n.unread)
           .length,
       onError: (_) {},
     );
@@ -264,8 +288,11 @@ class _RoleShellState extends State<_RoleShell> {
   int _badge(HomeTab tab) => tab == HomeTab.messages ? _unreadChats.value : 0;
 
   late final List<_TabSpec> _tabs = [
-    for (final t
-        in widget.account.role == AccountRole.brand ? _brandTabs : _creatorTabs)
+    for (final t in switch (widget.account.role) {
+      AccountRole.brand => _brandTabs,
+      AccountRole.professional => _professionalTabs,
+      AccountRole.creator => _creatorTabs,
+    })
       // Hidden in store builds until Meta approves the Instagram app.
       if (t.tab != HomeTab.insights || AppConfig.instagramEnabled) t,
   ];
@@ -316,7 +343,15 @@ class _RoleShellState extends State<_RoleShell> {
     HomeTab.brandCampaigns => BrandCampaignsTab(service: widget.marketplace),
     HomeTab.creators => DiscoverCreatorsTab(service: widget.marketplace),
     HomeTab.payments => PaymentsTab(service: widget.marketplace),
+    HomeTab.services => FindServicesTab(marketplace: widget.marketplace),
     HomeTab.messages => MessagesTab(service: widget.marketplace),
+    HomeTab.profile when widget.account.role == AccountRole.professional =>
+      ProfessionalProfileTab(
+        account: widget.account,
+        onSignOut: widget.onSignOut,
+        auth: widget.auth,
+        marketplace: widget.marketplace,
+      ),
     HomeTab.profile =>
       widget.account.role == AccountRole.brand
           ? BrandAccountTab(
@@ -382,12 +417,11 @@ class _RoleShellState extends State<_RoleShell> {
                     children: [
                       const Wordmark(),
                       const SizedBox(height: 6),
-                      Text(
-                        widget.account.role == AccountRole.brand
-                            ? 'Brand'
-                            : 'Creator',
-                        style: AppText.label(),
-                      ),
+                      Text(switch (widget.account.role) {
+                        AccountRole.brand => 'Brand',
+                        AccountRole.professional => 'Professional',
+                        AccountRole.creator => 'Creator',
+                      }, style: AppText.label()),
                     ],
                   ),
                 ),

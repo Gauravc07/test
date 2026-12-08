@@ -12,6 +12,7 @@ import '../../utils/format.dart';
 import '../../utils/links.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/marketplace_widgets.dart';
+import '../services/my_services_page.dart';
 
 /// Help, legal pages, blocked accounts and account deletion. Shown on the
 /// creator Profile and brand Account tabs.
@@ -22,7 +23,11 @@ class AccountSettingsSection extends StatelessWidget {
     this.marketplace,
     required this.onSignOut,
     this.pricingAudience = PlanAudience.brand,
+    this.offerServices = true,
   });
+
+  /// Shows "Offer your services" (professionals edit theirs on the page).
+  final bool offerServices;
 
   final AuthService? auth;
 
@@ -78,6 +83,17 @@ class AccountSettingsSection extends StatelessWidget {
                   ),
                 ),
               ),
+              if (offerServices)
+                tile(
+                  Icons.handshake_outlined,
+                  'Offer your services',
+                  () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const MyServicesPage(),
+                    ),
+                  ),
+                  subtitle: 'Get found as an editor, manager, model…',
+                ),
               tile(
                 Icons.help_outline,
                 'Help and support',

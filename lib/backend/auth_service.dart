@@ -5,7 +5,8 @@ import '../config/app_config.dart';
 
 /// The two kinds of Shor account. Matches the `user_role` enum in the
 /// database.
-enum AccountRole { creator, brand }
+/// Professionals offer services (managers, editors, photographers...).
+enum AccountRole { creator, brand, professional }
 
 /// The signed-in user's profile, read from the database.
 class Account {
@@ -186,7 +187,7 @@ class SupabaseAuthService implements AuthService {
           .eq('id', user.id)
           .maybeSingle();
       companyName = brand?['company_name'] as String?;
-    } else {
+    } else if (role == AccountRole.creator) {
       final creator = await _client
           .from('creator_profiles')
           .select('handle')

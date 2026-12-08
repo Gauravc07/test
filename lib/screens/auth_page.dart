@@ -244,10 +244,23 @@ class _AuthPageState extends State<AuthPage> {
                     label: Text('Brand'),
                     icon: Icon(Icons.storefront_outlined, size: 18),
                   ),
+                  ButtonSegment(
+                    value: AccountRole.professional,
+                    label: Text('Professional'),
+                    icon: Icon(Icons.work_outline, size: 18),
+                  ),
                 ],
                 selected: {_role},
                 onSelectionChanged: (s) => setState(() => _role = s.first),
               ),
+              if (_role == AccountRole.professional) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Managers, editors, photographers, models and other experts '
+                  'who offer services to creators and brands.',
+                  style: AppText.sans(size: 13, color: AppColors.textMuted),
+                ),
+              ],
               const SizedBox(height: 20),
               _field(
                 controller: _name,
