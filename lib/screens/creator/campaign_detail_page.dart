@@ -172,9 +172,37 @@ class CampaignBrief {
           Avatar(name: c.brandDisplayName, imageUrl: c.brandLogoUrl, size: 40),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              c.brandDisplayName,
-              style: AppText.sans(size: 15, weight: FontWeight.w600),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  c.brandDisplayName,
+                  style: AppText.sans(size: 15, weight: FontWeight.w600),
+                ),
+                if (c.brandInstagramHandle != null)
+                  Row(
+                    key: const ValueKey('brand-instagram'),
+                    children: [
+                      const Icon(
+                        Icons.verified,
+                        size: 14,
+                        color: AppColors.accent,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          '@${c.brandInstagramHandle}'
+                          '${c.brandInstagramFollowers == null ? '' : ' · ${formatCompact(c.brandInstagramFollowers!)} followers'}',
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.sans(
+                            size: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ),
           if (c.status != CampaignStatus.active)
@@ -222,6 +250,27 @@ class CampaignBrief {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SectionTitle('What to post'),
+            if (c.isOffline) ...[
+              InfoRow('Format', 'Offline event'),
+              if (c.eventStartsAt != null)
+                InfoRow(
+                  'When',
+                  c.eventEndsAt == null
+                      ? formatDateTime(c.eventStartsAt!)
+                      : '${formatDateTime(c.eventStartsAt!)} – '
+                            '${formatDateTime(c.eventEndsAt!)}',
+                ),
+              InfoRow(
+                'Where',
+                [
+                  if ((c.eventVenue ?? '').isNotEmpty) c.eventVenue!,
+                  if ((c.eventAddress ?? '').isNotEmpty) c.eventAddress!,
+                  if ((c.eventCity ?? '').isNotEmpty) c.eventCity!,
+                ].join(', '),
+              ),
+              if ((c.eventNotes ?? '').isNotEmpty)
+                InfoRow('Good to know', c.eventNotes!),
+            ],
             InfoRow('Deliverables', deliverablesSummary(c.deliverables)),
             if (c.paysCommission)
               InfoRow(
@@ -390,15 +439,140 @@ class _ApplySheetState extends State<ApplySheet> {
   bool _busy = false;
   String? _error;
 
+  /// Answers to the brand's application form, by question ID.
+  final Map<String, Object?> _answers = {};
+  late final Map<String, TextEditingController> _text = {
+    for (final q in widget.campaign.questions)
+      if (!q.type.hasOptions && q.type != QuestionType.yesNo)
+        q.id: TextEditingController(),
+  };
+
   @override
   void dispose() {
     _pitch.dispose();
     _quote.dispose();
+    for (final c in _text.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
+  /// Reads the typed answers into [_answers] (numbers as numbers).
+  void _collectText() {
+    for (final q in widget.campaign.questions) {
+      final c = _text[q.id];
+      if (c == null) continue;
+      final t = c.text.trim();
+      _answers[q.id] = q.type == QuestionType.number
+          ? (t.isEmpty ? null : num.tryParse(t) ?? t)
+          : t;
+    }
+  }
+
+  Widget _question(ApplicationQuestion q) {
+    final label = '${q.label}${q.required ? ' *' : ''}';
+    final controller = _text[q.id];
+    if (controller != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: TextFormField(
+          key: ValueKey('answer-${q.id}'),
+          controller: controller,
+          enabled: !_busy,
+          minLines: q.type == QuestionType.longText ? 3 : 1,
+          maxLines: q.type == QuestionType.longText ? 6 : 1,
+          maxLength: switch (q.type) {
+            QuestionType.shortText => 200,
+            QuestionType.longText => 2000,
+            _ => null,
+          },
+          keyboardType: switch (q.type) {
+            QuestionType.number => TextInputType.number,
+            QuestionType.url => TextInputType.url,
+            _ => TextInputType.text,
+          },
+          decoration: InputDecoration(
+            labelText: label,
+            hintText: q.type == QuestionType.url ? 'https://' : null,
+            alignLabelWithHint: true,
+          ),
+          validator: (v) {
+            final t = (v ?? '').trim();
+            final value = q.type == QuestionType.number && t.isNotEmpty
+                ? (num.tryParse(t) ?? t)
+                : t;
+            return q.check(value);
+          },
+        ),
+      );
+    }
+    final selected = _answers[q.id];
+    final choices = q.type == QuestionType.yesNo
+        ? {true: 'Yes', false: 'No'}
+        : {for (final o in q.options) o: o};
+    final problem = _showChoiceErrors ? q.check(selected) : null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        key: ValueKey('answer-${q.id}'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: AppText.sans(size: 14, weight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final e in choices.entries)
+                q.type == QuestionType.multiChoice
+                    ? FilterChip(
+                        label: Text(e.value),
+                        selected: selected is List && selected.contains(e.key),
+                        onSelected: _busy
+                            ? null
+                            : (on) => setState(() {
+                                final list = [
+                                  if (selected is List) ...selected,
+                                ];
+                                on ? list.add(e.key) : list.remove(e.key);
+                                _answers[q.id] = list;
+                              }),
+                      )
+                    : ChoiceChip(
+                        label: Text(e.value),
+                        selected: selected == e.key,
+                        onSelected: _busy
+                            ? null
+                            : (on) => setState(
+                                () => _answers[q.id] = on ? e.key : null,
+                              ),
+                      ),
+            ],
+          ),
+          if (problem != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                problem,
+                style: AppText.sans(size: 12, color: const Color(0xFF9B1C1C)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  bool _showChoiceErrors = false;
+
   Future<void> _send() async {
-    if (_busy || !(_formKey.currentState?.validate() ?? false)) return;
+    if (_busy) return;
+    _collectText();
+    final formOk = _formKey.currentState?.validate() ?? false;
+    final problem = checkAnswers(widget.campaign.questions, _answers);
+    if (!formOk || problem != null) {
+      setState(() => _showChoiceErrors = true);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -410,6 +584,10 @@ class _ApplySheetState extends State<ApplySheet> {
         quote: widget.campaign.canQuote
             ? num.tryParse(_quote.text.trim())
             : null,
+        answers: {
+          for (final e in _answers.entries)
+            if (e.value != null) e.key: e.value,
+        },
       );
       if (mounted) Navigator.of(context).pop(true);
     } on MarketplaceFailure catch (e) {
@@ -480,6 +658,14 @@ class _ApplySheetState extends State<ApplySheet> {
                   ] else if (!c.isBarter) ...[
                     const SizedBox(height: 8),
                     Note('Fixed price: ${formatMoney(c.payoutPerCreator)}.'),
+                  ],
+                  if (c.questions.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      'QUESTIONS FROM ${c.brandDisplayName.toUpperCase()}',
+                      style: AppText.label(),
+                    ),
+                    for (final q in c.questions) _question(q),
                   ],
                   if (_error != null) ...[
                     const SizedBox(height: 12),

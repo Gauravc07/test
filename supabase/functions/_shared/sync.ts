@@ -65,7 +65,18 @@ export async function syncAccount(admin: SupabaseClient, accountId: string): Pro
     await syncDailyMetrics(admin, accountId, igId, token.accessToken, warnings);
     const media = await syncMedia(admin, accountId, igId, creatorId, token.accessToken, warnings);
     await syncAudience(admin, accountId, igId, token.accessToken, warnings);
-    await mirrorPublicStats(admin, creatorId, profile, media);
+    const { data: owner } = await admin.from("profiles")
+      .select("role").eq("id", creatorId).maybeSingle();
+    const isBrand = owner?.role === "brand";
+    if (isBrand) {
+      await admin.from("brand_profiles").update({
+        instagram_handle: profile.username,
+        instagram_followers: profile.followers_count ?? null,
+        instagram_verified: true,
+      }).eq("id", creatorId);
+    } else {
+      await mirrorPublicStats(admin, creatorId, profile, media);
+    }
 
     await admin.from("instagram_accounts").update({
       last_synced_at: new Date().toISOString(),
@@ -74,8 +85,10 @@ export async function syncAccount(admin: SupabaseClient, accountId: string): Pro
       status: "active",
     }).eq("id", accountId);
     // Quality score and (with consent) audience for brand search.
-    const { error: statsError } = await admin.rpc("refresh_creator_stats", { p_creator: creatorId });
-    if (statsError) warnings.push(`stats: ${statsError.message}`);
+    if (!isBrand) {
+      const { error: statsError } = await admin.rpc("refresh_creator_stats", { p_creator: creatorId });
+      if (statsError) warnings.push(`stats: ${statsError.message}`);
+    }
     return { status: "synced", warnings };
   } catch (e) {
     const authFailed = e instanceof GraphError && e.isAuthError;

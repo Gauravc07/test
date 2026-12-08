@@ -75,6 +75,17 @@ class _DiscoverCampaignsTabState extends State<DiscoverCampaignsTab> {
                 ),
               ),
             ),
+            FilterDropdown<CampaignFormat?>(
+              key: const ValueKey('format-filter'),
+              label: 'Type',
+              value: _filter.format,
+              items: const {
+                null: 'Online and events',
+                CampaignFormat.online: 'Online',
+                CampaignFormat.offline: 'Events',
+              },
+              onChanged: (v) => _setFilter(_filter.copyWith(format: () => v)),
+            ),
             FilterDropdown<CampaignSort>(
               label: 'Sort',
               value: _filter.sort,
@@ -224,6 +235,8 @@ class CampaignFacts extends StatelessWidget {
       spacing: 14,
       runSpacing: 6,
       children: [
+        if (c.isOffline && c.eventSummary != null)
+          fact(Icons.event_available_outlined, 'Event · ${c.eventSummary}'),
         fact(
           Icons.movie_creation_outlined,
           deliverablesSummary(c.deliverables),

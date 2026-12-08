@@ -5,7 +5,7 @@
 
 import { env } from "../_shared/env.ts";
 import { handleError, HttpError, json, preflight } from "../_shared/http.ts";
-import { adminClient, requireCreator } from "../_shared/supabase.ts";
+import { adminClient, requireAccount } from "../_shared/supabase.ts";
 import { syncAccount } from "../_shared/sync.ts";
 
 const MANUAL_COOLDOWN_MS = 10 * 60_000;
@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
       return json({ synced: results });
     }
 
-    const creatorId = await requireCreator(req, admin);
+    const creatorId = await requireAccount(req, admin);
     const { data: account } = await admin.from("instagram_accounts")
       .select("id, last_synced_at, status").eq("creator_id", creatorId).maybeSingle();
     if (!account) throw new HttpError(404, "Connect your Instagram account first.");

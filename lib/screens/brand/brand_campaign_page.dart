@@ -333,6 +333,7 @@ class _BrandCampaignPageState extends State<BrandCampaignPage> {
       for (final c in list) ...[
         _ApplicationCard(
           collab: c,
+          questions: campaign.questions,
           busy: _busy,
           onOpen: () => _openCollab(c),
           onAccept: () => _run(
@@ -669,6 +670,7 @@ class _CreatorResultRow extends StatelessWidget {
 class _ApplicationCard extends StatelessWidget {
   const _ApplicationCard({
     required this.collab,
+    this.questions = const [],
     required this.busy,
     required this.onOpen,
     required this.onAccept,
@@ -676,6 +678,9 @@ class _ApplicationCard extends StatelessWidget {
   });
 
   final Collaboration collab;
+
+  /// The campaign's application form, to label the creator's answers.
+  final List<ApplicationQuestion> questions;
   final bool busy;
   final VoidCallback onOpen;
   final VoidCallback onAccept;
@@ -751,6 +756,45 @@ class _ApplicationCard extends StatelessWidget {
                 size: 14,
                 color: AppColors.textSecondary,
                 height: 1.5,
+              ),
+            ),
+          ],
+          if (collab.applicationAnswers.isNotEmpty && questions.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: ValueKey('answers-${collab.id}'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.bgSecondary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final q in questions)
+                    if (collab.applicationAnswers.containsKey(q.id))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '${q.label}\n',
+                                style: AppText.sans(
+                                  size: 12,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                              TextSpan(
+                                text: q.format(collab.applicationAnswers[q.id]),
+                                style: AppText.sans(size: 14),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                ],
               ),
             ),
           ],

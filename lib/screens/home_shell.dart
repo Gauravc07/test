@@ -189,6 +189,12 @@ const _brandTabs = [
   ),
   _TabSpec(HomeTab.creators, 'Creators', Icons.groups_outlined, Icons.groups),
   _TabSpec(
+    HomeTab.insights,
+    'Insights',
+    Icons.insights_outlined,
+    Icons.insights,
+  ),
+  _TabSpec(
     HomeTab.messages,
     'Messages',
     Icons.chat_bubble_outline,
@@ -257,13 +263,12 @@ class _RoleShellState extends State<_RoleShell> {
 
   int _badge(HomeTab tab) => tab == HomeTab.messages ? _unreadChats.value : 0;
 
-  late final List<_TabSpec> _tabs = widget.account.role == AccountRole.brand
-      ? _brandTabs
-      : [
-          for (final t in _creatorTabs)
-            // Hidden in store builds until Meta approves the Instagram app.
-            if (t.tab != HomeTab.insights || AppConfig.instagramEnabled) t,
-        ];
+  late final List<_TabSpec> _tabs = [
+    for (final t
+        in widget.account.role == AccountRole.brand ? _brandTabs : _creatorTabs)
+      // Hidden in store builds until Meta approves the Instagram app.
+      if (t.tab != HomeTab.insights || AppConfig.instagramEnabled) t,
+  ];
   late int _index = () {
     final i = _tabs.indexWhere((t) => t.tab == widget.initialTab);
     return i < 0 ? 0 : i;
@@ -306,6 +311,7 @@ class _RoleShellState extends State<_RoleShell> {
       embedded: true,
       service: widget.instagram,
       returnNotice: widget.instagramNotice,
+      forBrand: widget.account.role == AccountRole.brand,
     ),
     HomeTab.brandCampaigns => BrandCampaignsTab(service: widget.marketplace),
     HomeTab.creators => DiscoverCreatorsTab(service: widget.marketplace),
@@ -489,11 +495,17 @@ class _FloatingNavBar extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   for (var i = 0; i < tabs.length; i++)
-                    _NavButton(
-                      spec: tabs[i],
-                      selected: i == index,
-                      count: badge(tabs[i].tab),
-                      onTap: () => onSelect(i),
+                    // Shrinks a little when 7 tabs share a narrow phone.
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _NavButton(
+                          spec: tabs[i],
+                          selected: i == index,
+                          count: badge(tabs[i].tab),
+                          onTap: () => onSelect(i),
+                        ),
+                      ),
                     ),
                 ],
               ),

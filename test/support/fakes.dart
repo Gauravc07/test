@@ -209,6 +209,11 @@ class FakeMarketplace implements MarketplaceService {
     bool acceptsQuotes = false,
     num? commissionRate,
     String? landingUrl,
+    CampaignFormat format = CampaignFormat.online,
+    String? eventVenue,
+    String? eventCity,
+    DateTime? eventStartsAt,
+    List<ApplicationQuestion> questions = const [],
   }) => campaigns[id] = _campaign(
     id: id,
     title: title,
@@ -217,6 +222,11 @@ class FakeMarketplace implements MarketplaceService {
     acceptsQuotes: acceptsQuotes,
     commissionRate: commissionRate,
     landingUrl: landingUrl,
+    format: format,
+    eventVenue: eventVenue,
+    eventCity: eventCity,
+    eventStartsAt: eventStartsAt,
+    questions: questions,
   );
 
   Campaign _campaign({
@@ -234,6 +244,14 @@ class FakeMarketplace implements MarketplaceService {
     num? commissionRate,
     int commissionHoldDays = 14,
     String? landingUrl,
+    CampaignFormat format = CampaignFormat.online,
+    String? eventVenue,
+    String? eventAddress,
+    String? eventCity,
+    DateTime? eventStartsAt,
+    DateTime? eventEndsAt,
+    String? eventNotes,
+    List<ApplicationQuestion> questions = const [],
   }) => Campaign(
     id: id,
     brandId: brandId,
@@ -251,6 +269,14 @@ class FakeMarketplace implements MarketplaceService {
     commissionRate: commissionRate,
     commissionHoldDays: commissionHoldDays,
     landingUrl: landingUrl,
+    format: format,
+    eventVenue: eventVenue,
+    eventAddress: eventAddress,
+    eventCity: eventCity,
+    eventStartsAt: eventStartsAt,
+    eventEndsAt: eventEndsAt,
+    eventNotes: eventNotes,
+    questions: questions,
     description: 'Show how the product fits your routine.',
     guidelines: 'Tag @acme and use #ad.',
     createdAt: DateTime(2026, 11, 1),
@@ -266,6 +292,14 @@ class FakeMarketplace implements MarketplaceService {
     commissionRate: c.commissionRate,
     commissionHoldDays: c.commissionHoldDays,
     landingUrl: c.landingUrl,
+    format: c.format,
+    eventVenue: c.eventVenue,
+    eventAddress: c.eventAddress,
+    eventCity: c.eventCity,
+    eventStartsAt: c.eventStartsAt,
+    eventEndsAt: c.eventEndsAt,
+    eventNotes: c.eventNotes,
+    questions: c.questions,
     acceptsQuotes: c.acceptsQuotes,
     niche: c.niche,
     productDetails: c.productDetails,
@@ -286,6 +320,7 @@ class FakeMarketplace implements MarketplaceService {
     pitch: c.pitch,
     agreedAmount: c.agreedAmount,
     commissionRate: c.commissionRate,
+    applicationAnswers: c.applicationAnswers,
     deliverables: c.deliverables,
     campaign: embed ? campaigns[c.campaignId] : null,
     creator: embed ? creators[c.creatorId] : null,
@@ -345,6 +380,7 @@ class FakeMarketplace implements MarketplaceService {
           !blocked.contains(c.brandId) &&
           c.visibility == CampaignVisibility.open &&
           (filter.niche == null || c.niche == filter.niche) &&
+          (filter.format == null || c.format == filter.format) &&
           (filter.compensation == null ||
               (filter.compensation == CompensationType.barter) == c.isBarter))
         c,
@@ -373,6 +409,7 @@ class FakeMarketplace implements MarketplaceService {
     String campaignId, {
     required String pitch,
     num? quote,
+    Map<String, Object?> answers = const {},
   }) async {
     final campaign = campaigns[campaignId]!;
     if (!campaign.acceptingApplications) {
@@ -380,6 +417,9 @@ class FakeMarketplace implements MarketplaceService {
         'this campaign is not accepting applications',
       );
     }
+    // Same rules the database applies.
+    final problem = checkAnswers(campaign.questions, answers);
+    if (problem != null) throw MarketplaceFailure(problem);
     final c = Collaboration(
       id: _id('collab'),
       campaignId: campaignId,
@@ -387,6 +427,10 @@ class FakeMarketplace implements MarketplaceService {
       brandId: campaign.brandId,
       status: CollabStatus.applied,
       pitch: pitch,
+      applicationAnswers: {
+        for (final q in campaign.questions)
+          if (answers[q.id] != null) q.id: answers[q.id],
+      },
       agreedAmount: campaign.isBarter
           ? null
           : (campaign.acceptsQuotes ? quote : campaign.payoutPerCreator),
@@ -493,6 +537,14 @@ class FakeMarketplace implements MarketplaceService {
       landingUrl: draft.landingUrl.trim().isEmpty
           ? null
           : draft.landingUrl.trim(),
+      format: draft.format,
+      eventVenue: draft.eventVenue.trim(),
+      eventAddress: draft.eventAddress.trim(),
+      eventCity: draft.eventCity.trim(),
+      eventStartsAt: draft.eventStartsAt,
+      eventEndsAt: draft.eventEndsAt,
+      eventNotes: draft.eventNotes.trim(),
+      questions: List.of(draft.questions),
     );
     campaigns[c.id] = c;
     _changed();

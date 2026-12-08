@@ -1,10 +1,10 @@
-// POST (signed-in creator) { return_to?: string } → { url }
+// POST (signed-in creator or brand) { return_to?: string } → { url }
 // Starts the Instagram OAuth flow with a one-time, 10-minute state value.
 
 import { env, isAllowedReturnUrl } from "../_shared/env.ts";
 import { handleError, HttpError, json, preflight } from "../_shared/http.ts";
 import { authorizeUrl } from "../_shared/instagram.ts";
-import { adminClient, requireCreator } from "../_shared/supabase.ts";
+import { adminClient, requireAccount } from "../_shared/supabase.ts";
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
   try {
     if (req.method !== "POST") throw new HttpError(405, "Use POST.");
     const admin = adminClient();
-    const creatorId = await requireCreator(req, admin);
+    const creatorId = await requireAccount(req, admin);
 
     const body = await req.json().catch(() => ({}));
     const returnTo = typeof body.return_to === "string" && body.return_to ? body.return_to : env.appUrl();

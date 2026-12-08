@@ -33,6 +33,7 @@ abstract interface class MarketplaceService {
     String campaignId, {
     required String pitch,
     num? quote,
+    Map<String, Object?> answers = const {},
   });
 
   /// The signed-in creator's collaborations, newest activity first.
@@ -254,7 +255,9 @@ class SupabaseMarketplaceService implements MarketplaceService {
     return id;
   }
 
-  static const _campaignWithBrand = '*, brand_profiles(company_name, logo_url)';
+  static const _campaignWithBrand =
+      '*, brand_profiles(company_name, logo_url, instagram_handle, '
+      'instagram_followers, instagram_verified)';
 
   // Creators ----------------------------------------------------------------
 
@@ -271,6 +274,7 @@ class SupabaseMarketplaceService implements MarketplaceService {
               'application_deadline.gte.${sqlDate(DateTime.now())}',
             );
         if (filter.niche != null) q = q.eq('niche', filter.niche!);
+        if (filter.format != null) q = q.eq('format', dbName(filter.format!));
         if (filter.compensation == CompensationType.barter) {
           q = q.eq('compensation_type', 'barter');
         } else if (filter.compensation != null) {
@@ -343,6 +347,7 @@ class SupabaseMarketplaceService implements MarketplaceService {
     String campaignId, {
     required String pitch,
     num? quote,
+    Map<String, Object?> answers = const {},
   }) => _mutate(() async {
     final row = await _db
         .from('collaborations')
@@ -352,6 +357,7 @@ class SupabaseMarketplaceService implements MarketplaceService {
           'status': 'applied',
           'pitch': pitch.trim(),
           'agreed_amount': quote,
+          'application_answers': answers,
         })
         .select()
         .single();

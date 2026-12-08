@@ -1,8 +1,8 @@
-// POST (signed-in creator) → deletes the Instagram connection, the token in
+// POST (signed-in creator or brand) → deletes the Instagram connection, the token in
 // Vault, and every insight, post and audience row we stored for it.
 
 import { handleError, HttpError, json, preflight } from "../_shared/http.ts";
-import { adminClient, requireCreator } from "../_shared/supabase.ts";
+import { adminClient, requireAccount } from "../_shared/supabase.ts";
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -10,7 +10,7 @@ Deno.serve(async (req) => {
   try {
     if (req.method !== "POST") throw new HttpError(405, "Use POST.");
     const admin = adminClient();
-    const creatorId = await requireCreator(req, admin);
+    const creatorId = await requireAccount(req, admin);
 
     const { data: account } = await admin.from("instagram_accounts")
       .select("ig_user_id").eq("creator_id", creatorId).maybeSingle();

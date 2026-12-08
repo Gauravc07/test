@@ -88,6 +88,17 @@ String formatMoney(num? amount, {String currency = 'INR'}) {
 String formatDate(DateTime? d) =>
     d == null ? '—' : '${d.day} ${_months[d.month - 1]} ${d.year}';
 
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// "Sat 12 Dec, 6:30 pm", in local time.
+String formatDateTime(DateTime d) {
+  final l = d.toLocal();
+  final h = l.hour % 12 == 0 ? 12 : l.hour % 12;
+  final m = l.minute.toString().padLeft(2, '0');
+  return '${_weekdays[l.weekday - 1]} ${l.day} ${_months[l.month - 1]}, '
+      '$h:$m ${l.hour < 12 ? 'am' : 'pm'}';
+}
+
 /// "just now", "5 min ago", "3 h ago", "2 d ago", then the date.
 String timeAgo(DateTime? t, {DateTime? now}) {
   if (t == null) return '—';

@@ -60,6 +60,42 @@ class _CampaignEditorPageState extends State<CampaignEditorPage> {
 
   bool get _hasCommission => (num.tryParse(_commission.text.trim()) ?? 0) > 0;
 
+  late final _venue = TextEditingController(text: _d.eventVenue);
+  late final _address = TextEditingController(text: _d.eventAddress);
+  late final _eventCity = TextEditingController(text: _d.eventCity);
+  late final _eventNotes = TextEditingController(text: _d.eventNotes);
+
+  bool get _offline => _d.format == CampaignFormat.offline;
+
+  String? _required(String? v, String what) =>
+      _offline && (v ?? '').trim().isEmpty ? 'Enter the $what' : null;
+
+  Future<void> _editQuestion([int? index]) async {
+    final q = await showDialog<ApplicationQuestion>(
+      context: context,
+      builder: (_) => QuestionDialog(
+        initial: index == null ? null : _d.questions[index],
+        takenIds: {
+          for (var i = 0; i < _d.questions.length; i++)
+            if (i != index) _d.questions[i].id,
+        },
+      ),
+    );
+    if (q == null) return;
+    setState(() {
+      if (index == null) {
+        _d.questions.add(q);
+      } else {
+        _d.questions[index] = q;
+      }
+    });
+  }
+
+  void _moveQuestion(int from, int to) => setState(() {
+    final q = _d.questions.removeAt(from);
+    _d.questions.insert(to, q);
+  });
+
   bool _busy = false;
   String? _error;
 
@@ -82,6 +118,10 @@ class _CampaignEditorPageState extends State<CampaignEditorPage> {
       _cities,
       _commission,
       _holdDays,
+      _venue,
+      _address,
+      _eventCity,
+      _eventNotes,
     ]) {
       c.dispose();
     }
@@ -105,6 +145,17 @@ class _CampaignEditorPageState extends State<CampaignEditorPage> {
       setState(() => _error = 'The end date must be after the start date.');
       return;
     }
+    if (_offline && _d.eventStartsAt == null) {
+      setState(() => _error = 'Choose when the event starts.');
+      return;
+    }
+    if (_offline &&
+        _d.eventEndsAt != null &&
+        _d.eventStartsAt != null &&
+        !_d.eventEndsAt!.isAfter(_d.eventStartsAt!)) {
+      setState(() => _error = 'The event must end after it starts.');
+      return;
+    }
     if (!valid) {
       setState(() => _error = 'Check the highlighted fields.');
       return;
@@ -119,6 +170,10 @@ class _CampaignEditorPageState extends State<CampaignEditorPage> {
       ..payoutPerCreator = num.tryParse(_payout.text.trim())
       ..commissionRate = num.tryParse(_commission.text.trim())
       ..commissionHoldDays = int.tryParse(_holdDays.text.trim()) ?? 14
+      ..eventVenue = _venue.text
+      ..eventAddress = _address.text
+      ..eventCity = _eventCity.text
+      ..eventNotes = _eventNotes.text
       ..budget = num.tryParse(_budget.text.trim())
       ..creatorSlots = int.tryParse(_slots.text.trim())
       ..minFollowers = int.tryParse(_minFollowers.text.trim()) ?? 0
@@ -270,6 +325,83 @@ class _CampaignEditorPageState extends State<CampaignEditorPage> {
                         onChanged: (v) => setState(() => _d.niche = v),
                       ),
                     ),
+                  ]),
+                  _section('Where it happens', [
+                    ChoiceToggle<CampaignFormat>(
+                      key: const ValueKey('campaign-format'),
+                      options: {
+                        for (final f in CampaignFormat.values) f: f.label,
+                      },
+                      selected: _d.format,
+                      onChanged: (v) => setState(() => _d.format = v),
+                    ),
+                    const SizedBox(height: 12),
+                    if (!_offline)
+                      const Note(
+                        'Creators make and post content from wherever they are.',
+                      )
+                    else ...[
+                      const Note(
+                        'An in-person event: a launch, store visit, workshop or '
+                        'meetup. Invited and accepted creators see the address.',
+                        icon: Icons.event_available_outlined,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const ValueKey('event-venue'),
+                        controller: _venue,
+                        maxLength: 160,
+                        decoration: const InputDecoration(
+                          labelText: 'Venue name',
+                          hintText: 'e.g. The Studio, Koregaon Park',
+                        ),
+                        validator: (v) => _required(v, 'venue'),
+                      ),
+                      TextFormField(
+                        key: const ValueKey('event-address'),
+                        controller: _address,
+                        maxLength: 400,
+                        decoration: const InputDecoration(
+                          labelText: 'Address (optional)',
+                        ),
+                      ),
+                      TextFormField(
+                        key: const ValueKey('event-city'),
+                        controller: _eventCity,
+                        maxLength: 80,
+                        decoration: const InputDecoration(labelText: 'City'),
+                        validator: (v) => _required(v, 'city'),
+                      ),
+                      const SizedBox(height: 4),
+                      pair(
+                        DateTimeField(
+                          key: const ValueKey('event-starts'),
+                          label: 'Starts',
+                          value: _d.eventStartsAt,
+                          onChanged: (d) =>
+                              setState(() => _d.eventStartsAt = d),
+                        ),
+                        DateTimeField(
+                          key: const ValueKey('event-ends'),
+                          label: 'Ends (optional)',
+                          value: _d.eventEndsAt,
+                          onChanged: (d) => setState(() => _d.eventEndsAt = d),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _eventNotes,
+                        minLines: 2,
+                        maxLines: 4,
+                        maxLength: 1000,
+                        decoration: const InputDecoration(
+                          labelText: 'Notes for guests (optional)',
+                          hintText:
+                              'Dress code, what to bring, parking, plus-ones…',
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                    ],
                   ]),
                   _section('What creators will post on Instagram', [
                     for (final e in deliverableTypes.entries)
@@ -503,6 +635,46 @@ class _CampaignEditorPageState extends State<CampaignEditorPage> {
                           setState(() => _d.applicationDeadline = d),
                     ),
                   ]),
+                  _section('Application form', [
+                    Text(
+                      'Ask creators anything you need to shortlist them: their '
+                      'city, past brand work, sizes for an outfit, a portfolio '
+                      'link. Their answers show next to each application.',
+                      style: AppText.sans(
+                        size: 14,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    for (var i = 0; i < _d.questions.length; i++)
+                      QuestionTile(
+                        question: _d.questions[i],
+                        index: i,
+                        onEdit: () => _editQuestion(i),
+                        onRemove: () =>
+                            setState(() => _d.questions.removeAt(i)),
+                        onUp: i == 0 ? null : () => _moveQuestion(i, i - 1),
+                        onDown: i == _d.questions.length - 1
+                            ? null
+                            : () => _moveQuestion(i, i + 1),
+                      ),
+                    if (_d.questions.length < ApplicationQuestion.maxQuestions)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          key: const ValueKey('add-question'),
+                          onPressed: () => _editQuestion(),
+                          icon: const Icon(Icons.add),
+                          label: Text(
+                            _d.questions.isEmpty
+                                ? 'Add a question'
+                                : 'Add another question',
+                          ),
+                        ),
+                      )
+                    else
+                      const Note('That’s the maximum of 10 questions.'),
+                  ]),
                   _section('Timeline and budget', [
                     pair(
                       _DateField(
@@ -654,3 +826,272 @@ const barterFeeNote = Pricing.barterFeeWaived
     ? 'Barter campaigns are free during early access. Later they cost a flat '
           '₹${Pricing.barterCampaignFee} per campaign.'
     : 'Barter campaigns cost a flat ₹${Pricing.barterCampaignFee} per campaign.';
+
+/// Picks a date, then a time.
+class DateTimeField extends StatelessWidget {
+  const DateTimeField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final DateTime? value;
+  final ValueChanged<DateTime?> onChanged;
+
+  Future<void> _pick(BuildContext context) async {
+    final now = DateTime.now();
+    final start = value ?? DateTime(now.year, now.month, now.day + 7, 18);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: start,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 2),
+    );
+    if (date == null || !context.mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(start),
+    );
+    if (time == null) return;
+    onChanged(
+      DateTime(date.year, date.month, date.day, time.hour, time.minute),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _pick(context),
+      borderRadius: BorderRadius.circular(6),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: value == null
+              ? const Icon(Icons.schedule)
+              : IconButton(
+                  tooltip: 'Clear $label',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => onChanged(null),
+                ),
+        ),
+        child: Text(
+          value == null ? 'Not set' : formatDateTime(value!),
+          style: AppText.sans(
+            size: 15,
+            color: value == null ? AppColors.textMuted : AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One question in the brand's application form.
+class QuestionTile extends StatelessWidget {
+  const QuestionTile({
+    super.key,
+    required this.question,
+    required this.index,
+    required this.onEdit,
+    required this.onRemove,
+    this.onUp,
+    this.onDown,
+  });
+
+  final ApplicationQuestion question;
+  final int index;
+  final VoidCallback onEdit;
+  final VoidCallback onRemove;
+  final VoidCallback? onUp;
+  final VoidCallback? onDown;
+
+  @override
+  Widget build(BuildContext context) {
+    final q = question;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: AppColors.bgSecondary,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${index + 1}. ${q.label}${q.required ? ' *' : ''}',
+                  style: AppText.sans(size: 15, weight: FontWeight.w600),
+                ),
+                Text(
+                  [
+                    q.type.label,
+                    if (q.type.hasOptions) q.options.join(' / '),
+                  ].join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.sans(size: 13, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Move up',
+            onPressed: onUp,
+            icon: const Icon(Icons.arrow_upward, size: 18),
+          ),
+          IconButton(
+            tooltip: 'Move down',
+            onPressed: onDown,
+            icon: const Icon(Icons.arrow_downward, size: 18),
+          ),
+          IconButton(
+            tooltip: 'Edit question',
+            onPressed: onEdit,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+          ),
+          IconButton(
+            tooltip: 'Remove question',
+            onPressed: onRemove,
+            icon: const Icon(Icons.delete_outline, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Adds or edits one application question.
+class QuestionDialog extends StatefulWidget {
+  const QuestionDialog({super.key, this.initial, this.takenIds = const {}});
+
+  final ApplicationQuestion? initial;
+  final Set<String> takenIds;
+
+  @override
+  State<QuestionDialog> createState() => _QuestionDialogState();
+}
+
+class _QuestionDialogState extends State<QuestionDialog> {
+  late final _label = TextEditingController(text: widget.initial?.label);
+  late final _options = TextEditingController(
+    text: widget.initial?.options.join('\n'),
+  );
+  late QuestionType _type = widget.initial?.type ?? QuestionType.shortText;
+  late bool _required = widget.initial?.required ?? true;
+  String? _error;
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _options.dispose();
+    super.dispose();
+  }
+
+  String _newId() {
+    var n = widget.takenIds.length + 1;
+    while (widget.takenIds.contains('q$n')) {
+      n++;
+    }
+    return 'q$n';
+  }
+
+  void _save() {
+    final q = ApplicationQuestion(
+      id: widget.initial?.id ?? _newId(),
+      label: _label.text.trim(),
+      type: _type,
+      required: _required,
+      options: _type.hasOptions
+          ? [
+              for (final o in _options.text.split('\n'))
+                if (o.trim().isNotEmpty) o.trim(),
+            ]
+          : const [],
+    );
+    final problem = q.problem;
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
+    Navigator.of(context).pop(q);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.initial == null ? 'Add a question' : 'Edit question'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const ValueKey('question-label'),
+                controller: _label,
+                maxLength: 200,
+                decoration: const InputDecoration(
+                  labelText: 'Question',
+                  hintText: 'e.g. Link to your best brand reel',
+                ),
+              ),
+              DropdownButtonFormField<QuestionType>(
+                key: const ValueKey('question-type'),
+                initialValue: _type,
+                decoration: const InputDecoration(labelText: 'Answer type'),
+                items: [
+                  for (final t in QuestionType.values)
+                    DropdownMenuItem(value: t, child: Text(t.label)),
+                ],
+                onChanged: (t) => setState(() => _type = t ?? _type),
+              ),
+              if (_type.hasOptions) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  key: const ValueKey('question-options'),
+                  controller: _options,
+                  minLines: 3,
+                  maxLines: 8,
+                  decoration: const InputDecoration(
+                    labelText: 'Choices, one per line',
+                    hintText: 'Veg\nNon-veg\nVegan',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
+              SwitchListTile(
+                key: const ValueKey('question-required'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Required'),
+                value: _required,
+                onChanged: (v) => setState(() => _required = v),
+              ),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: AppText.sans(size: 14, color: const Color(0xFF9B1C1C)),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('question-save'),
+          onPressed: _save,
+          child: const Text('Save question'),
+        ),
+      ],
+    );
+  }
+}

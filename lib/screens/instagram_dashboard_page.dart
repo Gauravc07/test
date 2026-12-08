@@ -25,7 +25,11 @@ class InstagramDashboardPage extends StatefulWidget {
     this.returnNotice,
     this.sample,
     this.embedded = false,
+    this.forBrand = false,
   });
+
+  /// A brand's own Instagram: brand wording instead of creator wording.
+  final bool forBrand;
 
   /// Defaults to the app-wide [instagramService].
   final InstagramService? service;
@@ -106,7 +110,7 @@ class _InstagramDashboardPageState extends State<InstagramDashboardPage> {
         'No Instagram account was shared. Try again and tick your '
             'Instagram account when Meta asks which accounts to share.',
       'already_linked' =>
-        'That Instagram account is already linked to another Shor creator.',
+        'That Instagram account is already linked to another Shor account.',
       'expired' => 'That connection link expired. Please try again.',
       _ => 'We could not connect Instagram. Please try again.',
     });
@@ -181,10 +185,14 @@ class _InstagramDashboardPageState extends State<InstagramDashboardPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Disconnect Instagram?'),
-        content: const Text(
-          'Shor will delete your stored Instagram insights, posts and audience '
-          'data straight away, and brands will no longer see your verified '
-          'Instagram stats. You can reconnect at any time.',
+        content: Text(
+          widget.forBrand
+              ? 'Shor will delete your stored Instagram insights, posts and '
+                    'audience data straight away, and creators will no longer '
+                    'see your verified Instagram. You can reconnect at any time.'
+              : 'Shor will delete your stored Instagram insights, posts and '
+                    'audience data straight away, and brands will no longer see '
+                    'your verified Instagram stats. You can reconnect at any time.',
         ),
         actions: [
           TextButton(
@@ -301,7 +309,12 @@ class _InstagramDashboardPageState extends State<InstagramDashboardPage> {
     final data = _data;
     if (data == null) {
       return [
-        _ConnectCard(busy: _busy, onConnect: _connect, onPreview: _openSample),
+        _ConnectCard(
+          forBrand: widget.forBrand,
+          busy: _busy,
+          onConnect: _connect,
+          onPreview: _openSample,
+        ),
       ];
     }
     return _dashboard(data);
@@ -440,7 +453,7 @@ class _InstagramDashboardPageState extends State<InstagramDashboardPage> {
       const SizedBox(height: 16),
       _Panel(child: _Audience(data: data)),
       const SizedBox(height: 16),
-      _PrivacyNote(),
+      _PrivacyNote(forBrand: widget.forBrand),
     ];
   }
 
@@ -1131,14 +1144,23 @@ class _Audience extends StatelessWidget {
 }
 
 class _PrivacyNote extends StatelessWidget {
+  const _PrivacyNote({this.forBrand = false});
+
+  final bool forBrand;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Text(
-        'Only you can see these insights. Brands on Shor see just your public '
-        'numbers: your handle, follower count and engagement rate. Disconnect '
-        'at any time to delete your Instagram data from Shor.',
+        forBrand
+            ? 'Only your team can see these insights. Creators on Shor see just '
+                  'your verified handle and follower count on your campaigns. '
+                  'Disconnect at any time to delete your Instagram data from Shor.'
+            : 'Only you can see these insights. Brands on Shor see just your '
+                  'public numbers: your handle, follower count and engagement '
+                  'rate. Disconnect at any time to delete your Instagram data '
+                  'from Shor.',
         style: AppText.sans(size: 13, color: AppColors.textMuted, height: 1.5),
       ),
     );
@@ -1147,11 +1169,13 @@ class _PrivacyNote extends StatelessWidget {
 
 class _ConnectCard extends StatelessWidget {
   const _ConnectCard({
+    this.forBrand = false,
     required this.busy,
     required this.onConnect,
     required this.onPreview,
   });
 
+  final bool forBrand;
   final bool busy;
   final VoidCallback onConnect;
   final VoidCallback onPreview;
@@ -1180,15 +1204,20 @@ class _ConnectCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'CREATOR INSIGHTS',
+                forBrand ? 'BRAND INSIGHTS' : 'CREATOR INSIGHTS',
                 style: AppText.label(color: AppColors.accent),
               ),
               const SizedBox(height: 8),
               Text('Connect your Instagram', style: AppText.heading(30)),
               const SizedBox(height: 8),
               Text(
-                'See your reach, views, best posts and audience in one place, '
-                'and show brands verified numbers instead of screenshots.',
+                forBrand
+                    ? 'See your brand’s reach, views, best posts and audience in '
+                          'one place, and show creators a verified Instagram on '
+                          'your campaigns.'
+                    : 'See your reach, views, best posts and audience in one '
+                          'place, and show brands verified numbers instead of '
+                          'screenshots.',
                 style: AppText.serif(size: 16, height: 1.55),
               ),
               const SizedBox(height: 20),
@@ -1220,7 +1249,9 @@ class _ConnectCard extends StatelessWidget {
               point(Icons.block, 'Post, comment, or read your messages.'),
               point(
                 Icons.visibility_off_outlined,
-                'Show your private insights to brands, or sell your data.',
+                forBrand
+                    ? 'Show your private insights to creators, or sell your data.'
+                    : 'Show your private insights to brands, or sell your data.',
               ),
               const SizedBox(height: 20),
               Container(

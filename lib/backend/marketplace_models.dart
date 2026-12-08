@@ -1,4 +1,7 @@
 import '../utils/format.dart';
+import 'application_forms.dart';
+
+export 'application_forms.dart';
 
 /// Postgres enum value for a Dart enum: `inProgress` → `in_progress`.
 String dbName(Enum e) =>
@@ -10,6 +13,16 @@ T fromDb<T extends Enum>(List<T> values, Object? value, T fallback) =>
 enum CampaignStatus { draft, active, paused, completed, archived }
 
 enum CampaignVisibility { open, inviteOnly }
+
+/// Content made online, or an in-person event.
+enum CampaignFormat {
+  online('Online'),
+  offline('Offline event');
+
+  const CampaignFormat(this.label);
+
+  final String label;
+}
 
 enum CompensationType { paid, barter, paidAndProduct }
 
@@ -129,6 +142,8 @@ class Campaign {
     required this.title,
     this.brandName,
     this.brandLogoUrl,
+    this.brandInstagramHandle,
+    this.brandInstagramFollowers,
     this.description,
     this.status = CampaignStatus.draft,
     this.objective = CampaignObjective.brandAwareness,
@@ -142,6 +157,14 @@ class Campaign {
     this.landingUrl,
     this.commissionRate,
     this.commissionHoldDays = 14,
+    this.format = CampaignFormat.online,
+    this.eventVenue,
+    this.eventAddress,
+    this.eventCity,
+    this.eventStartsAt,
+    this.eventEndsAt,
+    this.eventNotes,
+    this.questions = const [],
     this.deliverables = const {},
     this.budget = 0,
     this.currency = 'INR',
@@ -162,6 +185,14 @@ class Campaign {
       title: r['title'] as String? ?? '',
       brandName: brand is Map ? brand['company_name'] as String? : null,
       brandLogoUrl: brand is Map ? brand['logo_url'] as String? : null,
+      // Only set once the brand's Instagram is connected and synced.
+      brandInstagramHandle: brand is Map && brand['instagram_verified'] == true
+          ? brand['instagram_handle'] as String?
+          : null,
+      brandInstagramFollowers:
+          brand is Map && brand['instagram_verified'] == true
+          ? _int(brand['instagram_followers'])
+          : null,
       description: r['description'] as String?,
       status: fromDb(CampaignStatus.values, r['status'], CampaignStatus.draft),
       objective: fromDb(
@@ -187,6 +218,14 @@ class Campaign {
       landingUrl: r['landing_url'] as String?,
       commissionRate: _num(r['commission_rate']),
       commissionHoldDays: _int(r['commission_hold_days']) ?? 14,
+      format: fromDb(CampaignFormat.values, r['format'], CampaignFormat.online),
+      eventVenue: r['event_venue'] as String?,
+      eventAddress: r['event_address'] as String?,
+      eventCity: r['event_city'] as String?,
+      eventStartsAt: parseTimestamp(r['event_starts_at']),
+      eventEndsAt: parseTimestamp(r['event_ends_at']),
+      eventNotes: r['event_notes'] as String?,
+      questions: ApplicationQuestion.listFromJson(r['application_questions']),
       deliverables: _deliverables(r['deliverables']),
       budget: _num(r['budget']) ?? 0,
       currency: r['currency'] as String? ?? 'INR',
@@ -205,6 +244,10 @@ class Campaign {
   final String title;
   final String? brandName;
   final String? brandLogoUrl;
+
+  /// The brand's verified Instagram, when it has connected one.
+  final String? brandInstagramHandle;
+  final int? brandInstagramFollowers;
   final String? description;
   final CampaignStatus status;
   final CampaignObjective objective;
@@ -224,6 +267,19 @@ class Campaign {
 
   /// Days an order must age (returns window) before commission is earned.
   final int commissionHoldDays;
+
+  final CampaignFormat format;
+  final String? eventVenue;
+  final String? eventAddress;
+  final String? eventCity;
+  final DateTime? eventStartsAt;
+  final DateTime? eventEndsAt;
+
+  /// Dress code, what to bring, parking.
+  final String? eventNotes;
+
+  /// The brand's application form; creators answer these when applying.
+  final List<ApplicationQuestion> questions;
   final Map<String, int> deliverables;
   final num budget;
   final String currency;
@@ -237,6 +293,19 @@ class Campaign {
 
   bool get isBarter => compensation == CompensationType.barter;
   bool get paysCommission => (commissionRate ?? 0) > 0;
+  bool get isOffline => format == CampaignFormat.offline;
+
+  /// "Sat 12 Dec, 6:00 pm · The Studio, Pune".
+  String? get eventSummary {
+    if (!isOffline) return null;
+    final when = eventStartsAt == null ? null : formatDateTime(eventStartsAt!);
+    final where = [
+      if ((eventVenue ?? '').trim().isNotEmpty) eventVenue!.trim(),
+      if ((eventCity ?? '').trim().isNotEmpty) eventCity!.trim(),
+    ].join(', ');
+    return [?when, if (where.isNotEmpty) where].join(' · ');
+  }
+
   bool get includesProduct => compensation != CompensationType.paid;
   bool get canQuote => acceptsQuotes && !isBarter;
 
@@ -308,6 +377,14 @@ class CampaignDraft {
     this.landingUrl = '',
     this.commissionRate,
     this.commissionHoldDays = 14,
+    this.format = CampaignFormat.online,
+    this.eventVenue = '',
+    this.eventAddress = '',
+    this.eventCity = '',
+    this.eventStartsAt,
+    this.eventEndsAt,
+    this.eventNotes = '',
+    List<ApplicationQuestion>? questions,
     Map<String, int>? deliverables,
     this.budget,
     this.creatorSlots,
@@ -317,7 +394,8 @@ class CampaignDraft {
     this.startDate,
     this.endDate,
   }) : deliverables = deliverables ?? {'reels': 1},
-       cities = cities ?? [];
+       cities = cities ?? [],
+       questions = questions ?? [];
 
   factory CampaignDraft.fromCampaign(Campaign c) => CampaignDraft(
     title: c.title,
@@ -333,6 +411,14 @@ class CampaignDraft {
     landingUrl: c.landingUrl ?? '',
     commissionRate: c.commissionRate,
     commissionHoldDays: c.commissionHoldDays,
+    format: c.format,
+    eventVenue: c.eventVenue ?? '',
+    eventAddress: c.eventAddress ?? '',
+    eventCity: c.eventCity ?? '',
+    eventStartsAt: c.eventStartsAt,
+    eventEndsAt: c.eventEndsAt,
+    eventNotes: c.eventNotes ?? '',
+    questions: List.of(c.questions),
     deliverables: Map.of(c.deliverables),
     budget: c.budget,
     creatorSlots: c.creatorSlots,
@@ -356,6 +442,14 @@ class CampaignDraft {
   String landingUrl;
   num? commissionRate;
   int commissionHoldDays;
+  CampaignFormat format;
+  String eventVenue;
+  String eventAddress;
+  String eventCity;
+  DateTime? eventStartsAt;
+  DateTime? eventEndsAt;
+  String eventNotes;
+  List<ApplicationQuestion> questions;
   Map<String, int> deliverables;
   num? budget;
   int? creatorSlots;
@@ -370,6 +464,7 @@ class CampaignDraft {
     String? text(String s) => s.trim().isEmpty ? null : s.trim();
     final barter = compensation == CompensationType.barter;
     final payout = barter ? null : payoutPerCreator;
+    final offline = format == CampaignFormat.offline;
     return {
       'title': title.trim(),
       'description': text(description),
@@ -387,6 +482,16 @@ class CampaignDraft {
       'landing_url': text(landingUrl),
       'commission_rate': (commissionRate ?? 0) > 0 ? commissionRate : null,
       'commission_hold_days': commissionHoldDays,
+      'format': dbName(format),
+      'event_venue': offline ? text(eventVenue) : null,
+      'event_address': offline ? text(eventAddress) : null,
+      'event_city': offline ? text(eventCity) : null,
+      'event_starts_at': offline
+          ? eventStartsAt?.toUtc().toIso8601String()
+          : null,
+      'event_ends_at': offline ? eventEndsAt?.toUtc().toIso8601String() : null,
+      'event_notes': offline ? text(eventNotes) : null,
+      'application_questions': [for (final q in questions) q.toJson()],
       'deliverables': {
         for (final e in deliverables.entries)
           if (e.value > 0) e.key: e.value,
@@ -534,6 +639,7 @@ class Collaboration {
     this.pitch,
     this.agreedAmount,
     this.commissionRate,
+    this.applicationAnswers = const {},
     this.currency = 'INR',
     this.deliverables = const {},
     this.dueDate,
@@ -557,6 +663,9 @@ class Collaboration {
       pitch: r['pitch'] as String?,
       agreedAmount: _num(r['agreed_amount']),
       commissionRate: _num(r['commission_rate']),
+      applicationAnswers: r['application_answers'] is Map
+          ? Map<String, Object?>.from(r['application_answers'] as Map)
+          : const {},
       currency: r['currency'] as String? ?? 'INR',
       deliverables: _deliverables(r['deliverables']),
       dueDate: parseDate(r['due_date']),
@@ -579,6 +688,9 @@ class Collaboration {
 
   /// Percent of attributed sales paid on this deal. Null: none.
   final num? commissionRate;
+
+  /// The creator's answers to the campaign's application form.
+  final Map<String, Object?> applicationAnswers;
   final String currency;
   final Map<String, int> deliverables;
   final DateTime? dueDate;
@@ -596,6 +708,7 @@ class Collaboration {
     pitch: pitch,
     agreedAmount: agreedAmount,
     commissionRate: commissionRate,
+    applicationAnswers: applicationAnswers,
     currency: currency,
     deliverables: deliverables,
     dueDate: dueDate,
@@ -984,10 +1097,14 @@ class CampaignFilter {
   const CampaignFilter({
     this.niche,
     this.compensation,
+    this.format,
     this.sort = CampaignSort.newest,
   });
 
   final String? niche;
+
+  /// Online campaigns or offline events; null for both.
+  final CampaignFormat? format;
 
   /// Paid (includes paid + product) or barter; null for all.
   final CompensationType? compensation;
@@ -996,10 +1113,12 @@ class CampaignFilter {
   CampaignFilter copyWith({
     String? Function()? niche,
     CompensationType? Function()? compensation,
+    CampaignFormat? Function()? format,
     CampaignSort? sort,
   }) => CampaignFilter(
     niche: niche == null ? this.niche : niche(),
     compensation: compensation == null ? this.compensation : compensation(),
+    format: format == null ? this.format : format(),
     sort: sort ?? this.sort,
   );
 }

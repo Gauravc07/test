@@ -10,10 +10,10 @@ export function adminClient(): SupabaseClient {
 }
 
 /**
- * Verifies the caller's Supabase session and that they have a creator
- * account. Returns their user ID.
+ * Verifies the caller's Supabase session and that they have a creator or
+ * brand account. Returns their user ID. Both can connect Instagram.
  */
-export async function requireCreator(req: Request, admin: SupabaseClient): Promise<string> {
+export async function requireAccount(req: Request, admin: SupabaseClient): Promise<string> {
   const header = req.headers.get("Authorization") ?? "";
   const jwt = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!jwt) throw new HttpError(401, "Please log in first.");
@@ -23,8 +23,8 @@ export async function requireCreator(req: Request, admin: SupabaseClient): Promi
 
   const { data: profile } = await admin
     .from("profiles").select("role").eq("id", data.user.id).maybeSingle();
-  if (profile?.role !== "creator") {
-    throw new HttpError(403, "Only creator accounts can connect Instagram.");
+  if (profile?.role !== "creator" && profile?.role !== "brand") {
+    throw new HttpError(403, "Finish setting up your Shor account first.");
   }
   return data.user.id;
 }
